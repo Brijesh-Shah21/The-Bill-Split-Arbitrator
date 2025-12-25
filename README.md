@@ -5,70 +5,144 @@ AI-powered web application that parses messy group chat conversations to figure 
 ## Features
 
 - 📝 Paste group chat text dumps
-- 🤖 AI-powered parsing using OpenAI GPT-4
+- 🤖 AI-powered parsing using OpenAI GPT-4 (via Laravel backend)
 - 💰 Automatic calculation of expenses and settlements
 - 📊 Visual breakdown of who paid what and who owes whom
 - 🎨 Clean, modern UI with dark theme
-- ⚡ No backend required - calls AI APIs directly from frontend
+- 💾 Database storage of all chat conversations and parsed results
+- ⚡ Laravel + Vue.js full-stack application
 
 ## Tech Stack
 
+- **Laravel 12** - Backend framework
 - **Vue.js 3** - Frontend framework
 - **Vite** - Build tool and dev server
 - **OpenAI API** - AI conversation parsing
+- **MySQL 8.0+** - Database
 - **Axios** - HTTP client
 
 ## Setup
 
-1. **Install Node.js and npm (if not already installed):**
+### Prerequisites
+
+1. **PHP 8.4+** with extensions:
+   - PDO MySQL (php8.4-mysql)
+   - OpenSSL
+   - PDO
+   - Mbstring
+   - Tokenizer
+   - XML
+   - Ctype
+   - JSON
+
+2. **MySQL 8.0+** - Database server
+
+3. **Composer** - PHP dependency manager
+
+4. **Node.js 20+** and **npm**
+
+### Installation Steps
+
+1. **Install MySQL and PHP MySQL extension** (if not already installed):
    ```bash
-   # Install nvm (Node Version Manager)
-   curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash
-   
-   # Load nvm and install Node.js 20
-   export NVM_DIR="$HOME/.nvm"
-   [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-   nvm install 20
-   nvm use 20
+   sudo apt-get install mysql-server php8.4-mysql
+   sudo systemctl start mysql
+   sudo systemctl enable mysql
    ```
 
-2. **Install dependencies:**
+   **If MySQL fails to start** (version downgrade error):
    ```bash
-   # Make sure nvm is loaded first
+   # Run the fix script
+   ./fix_mysql.sh
+   ```
+   Or manually:
+   ```bash
+   sudo systemctl stop mysql
+   sudo mv /var/lib/mysql /var/lib/mysql.backup
+   sudo mkdir -p /var/lib/mysql
+   sudo chown mysql:mysql /var/lib/mysql
+   sudo mysqld --initialize-insecure --user=mysql --datadir=/var/lib/mysql
+   sudo chown -R mysql:mysql /var/lib/mysql
+   sudo systemctl start mysql
+   ```
+
+2. **Create MySQL database:**
+   ```bash
+   mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS bill_split_arbitrator CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+   ```
+   Or if MySQL root has no password:
+   ```bash
+   mysql -u root -e "CREATE DATABASE IF NOT EXISTS bill_split_arbitrator CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+   ```
+
+3. **Configure database in `.env` file:**
+   Make sure your `.env` has:
+   ```
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=bill_split_arbitrator
+   DB_USERNAME=root
+   DB_PASSWORD=your_mysql_password_here
+   ```
+
+4. **Install Composer dependencies:**
+   ```bash
+   composer install
+   ```
+
+5. **Install Node.js dependencies:**
+   ```bash
+   # Make sure nvm is loaded
    export NVM_DIR="$HOME/.nvm"
    [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
    npm install
    ```
 
-3. **Set up your OpenAI API key:**
-   - Copy `.env.example` to `.env`
-   - Get your API key from [OpenAI Platform](https://platform.openai.com/api-keys)
-   - Add your key to `.env`:
-     ```
-     VITE_OPENAI_API_KEY=sk-your-key-here
-     ```
-
-4. **Run the development server:**
+6. **Set up environment:**
    ```bash
-   # Option 1: Use the startup script (recommended)
-   ./start.sh
+   cp .env.example .env
+   php artisan key:generate
+   ```
+
+7. **Configure your OpenAI API key:**
+   Edit `.env` file and add:
+   ```
+   OPENAI_API_KEY=sk-your-openai-api-key-here
+   ```
+   Get your API key from [OpenAI Platform](https://platform.openai.com/api-keys)
+
+8. **Run database migrations:**
+   ```bash
+   php artisan migrate
+   ```
+
+9. **Start the development server:**
+   ```bash
+   # Terminal 1: Laravel backend
+   php artisan serve
    
-   # Option 2: Manual start (make sure nvm is loaded)
+   # Terminal 2: Vite frontend (in a new terminal)
    export NVM_DIR="$HOME/.nvm"
    [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
    npm run dev
    ```
 
-4. **Build for production:**
+   Or use the startup script:
    ```bash
-   npm run build
+   ./start.sh  # This starts the Vite dev server
    ```
+
+8. **Access the application:**
+   - Frontend: http://localhost:5173 (Vite dev server)
+   - Backend API: http://localhost:8000 (Laravel server)
 
 ## Usage
 
-1. Paste a group chat conversation about shared expenses
-2. Click "Parse & Calculate"
-3. View the results:
+1. Open the application in your browser
+2. Paste a group chat conversation about shared expenses
+3. Click "Parse & Calculate"
+4. View the results:
    - **Summary**: Total expenses, people involved, fair share
    - **Transactions**: All payments mentioned in the chat
    - **Settlements**: Who should pay whom to balance everything
@@ -89,10 +163,26 @@ The AI will parse this and calculate:
 - Fair share per person: $70
 - Who owes what to balance everything out
 
+## Database
+
+All chat conversations are stored in the `chat_conversations` table with:
+- `chat_content` - The original chat text
+- `parsed_results` - The AI parsed results (JSON)
+- `created_at` / `updated_at` - Timestamps
+
+## API Endpoints
+
+- `POST /api/parse-chat` - Parse a chat conversation
+  - Body: `{ "chat_text": "..." }`
+  - Returns: `{ "success": true, "data": {...}, "conversation_id": 1 }`
+
 ## Notes
 
-- This is a frontend-only application
-- API calls are made directly from the browser
-- Make sure to keep your API key secure and never commit it to version control
-- The app uses GPT-4 for accurate parsing, but you can switch to GPT-3.5-turbo in the code for lower costs
+- The OpenAI API key is stored securely in the `.env` file (never commit this!)
+- All API calls go through the Laravel backend for security
+- Chat conversations are automatically saved to the database
+- The app uses GPT-4 for accurate parsing, but you can switch to GPT-3.5-turbo in the controller for lower costs
 
+## License
+
+The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
